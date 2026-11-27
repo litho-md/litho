@@ -119,8 +119,8 @@ class TestValidatorAndSecurity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "template-quick-note"
             root.mkdir()
-            (root / "assets").mkdir()
-            (root / "assets" / "logo.png").write_bytes(b"fake-png")
+            (root / "media").mkdir()
+            (root / "media" / "logo.png").write_bytes(b"fake-png")
             (root / "manifest.json").write_text(
                 json.dumps({"name": "Quick Note", "version": "1.0.0", "description": "Minimal note template."}),
                 encoding="utf-8",
@@ -132,7 +132,7 @@ class TestValidatorAndSecurity(unittest.TestCase):
             tpl = TemplateLoader().load(root)
             self.assertEqual(tpl.id, "quick-note")
             self.assertEqual(tpl.entrypoint, "main.tex")
-            self.assertEqual(tpl.assets, ["assets/logo.png"])
+            self.assertEqual(tpl.assets, ["media/logo.png"])
             self.assertIsNone(tpl.preview_path)
             self.assertEqual(TemplateValidator().validate(tpl), [])
 
@@ -140,7 +140,7 @@ class TestValidatorAndSecurity(unittest.TestCase):
             (root / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\n")
             tpl2 = TemplateLoader().load(root)
             self.assertEqual(tpl2.preview_path, (root / "preview.png").resolve())
-            self.assertEqual(tpl2.assets, ["assets/logo.png"])
+            self.assertEqual(tpl2.assets, ["media/logo.png"])
             self.assertEqual(TemplateValidator().validate(tpl2), [])
 
             # GitHub origin in .git/config derives io.github.<owner>.<repo>

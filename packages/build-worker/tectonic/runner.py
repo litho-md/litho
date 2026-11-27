@@ -61,7 +61,6 @@ def parse_tex_error(log: str) -> tuple[str, int]:
 
 
 _IMG_EXTENSIONS = ("", ".png", ".pdf", ".jpg", ".jpeg", ".eps")
-_DEFAULT_GRAPHICS_DIRS = ("images", "figures", "Figures", "assets", "img")
 
 
 def _stage_doc_asset(
@@ -70,11 +69,11 @@ def _stage_doc_asset(
     tmp: Path,
     graphics_paths: list[str] | None = None,
 ) -> None:
-    """Safely copy a referenced relative asset from doc_root or configured graphics directories."""
+    """Safely copy a referenced relative asset from doc_root or template \\graphicspath dirs."""
     if not rel or rel.startswith(("/", "http://", "https://", "mailto:")):
         return
     bases: list[Path] = [doc_root]
-    for gdir in [*(graphics_paths or []), *_DEFAULT_GRAPHICS_DIRS]:
+    for gdir in graphics_paths or []:
         cand = doc_root / gdir
         if cand not in bases:
             bases.append(cand)

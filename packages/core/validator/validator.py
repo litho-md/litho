@@ -185,7 +185,7 @@ class TemplateValidator:
                         severity="error",
                         code="VAL_ASSET_TRAVERSAL",
                         message=f"Asset path escapes package root: {asset}",
-                        source="assets",
+                        source=asset,
                     )
                 )
                 continue
@@ -195,7 +195,7 @@ class TemplateValidator:
                         severity="error",
                         code="VAL_ASSET_MISSING",
                         message=f"Asset not found in package: {asset}",
-                        source="assets",
+                        source=asset,
                     )
                 )
 

@@ -167,6 +167,32 @@ def _extract_graphics_paths(tex_source: str) -> list[str]:
     return dirs
 
 
+_META_FILES = {"manifest.json", "preview.png"}
+_META_PREFIXES = ("readme", "license", "copying", "changelog", "contributing")
+
+
+def _discover_template_assets(root: Path, entrypoint: str, schema_rel: str) -> list[str]:
+    """Auto-discover bundled template files from any directory without hardcoding folder names."""
+    skip = {entrypoint, schema_rel, *_META_FILES}
+    out: list[str] = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        parts = rel.parts
+        if any(part.startswith(".") for part in parts):
+            continue
+        if parts[0].lower() == "examples":
+            continue
+        rel_posix = rel.as_posix()
+        if rel_posix in skip or p.suffix.lower() == ".md":
+            continue
+        if len(parts) == 1 and p.name.lower().startswith(_META_PREFIXES):
+            continue
+        out.append(rel_posix)
+    return out
+
+
 class TemplateLoader:
     """Loads declarative template packages from a path or search directories."""
 
@@ -212,17 +238,6 @@ class TemplateLoader:
                 [Diagnostic("error", "LOAD_MANIFEST", str(exc), source=str(manifest_path))],
             ) from exc
 
-        # Auto-discover assets/ and preview.png from repo conventions
-        assets_dir = root / "assets"
-        assets = (
-            sorted(
-                str(p.relative_to(root).as_posix())
-                for p in assets_dir.rglob("*")
-                if p.is_file() and not p.name.startswith(".")
-            )
-            if assets_dir.is_dir()
-            else []
-        )
         preview_candidate = root / "preview.png"
         preview_path = (
             _resolve_inside(root, "preview.png", "preview")
@@ -239,6 +254,7 @@ class TemplateLoader:
 
         explicit_schema = "schema" in m_raw
         schema_rel = m_raw.get("schema", "schema.json")
+        assets = _discover_template_assets(root, entrypoint, schema_rel)
 
         manifest = TemplateManifest(
             name=m_raw.get("name", ""),
