@@ -18,6 +18,7 @@
     }
   },
   "properties": {
+    "$schema": { "type": "string" },
     "fields": {
       "type": "object",
       "additionalProperties": {

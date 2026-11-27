@@ -104,7 +104,7 @@ class TestValidatorAndSecurity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "manifest.json").write_text(
-                json.dumps({"id": "bad-tpl", "name": "Bad Template", "version": "1.0.0"}),
+                json.dumps({"name": "Bad Template", "version": "1.0.0", "description": "Missing body hook."}),
                 encoding="utf-8",
             )
             (root / "main.tex").write_text(
@@ -117,11 +117,12 @@ class TestValidatorAndSecurity(unittest.TestCase):
 
     def test_minimal_two_file_template_and_asset_autodiscovery(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
+            root = Path(td) / "template-quick-note"
+            root.mkdir()
             (root / "assets").mkdir()
             (root / "assets" / "logo.png").write_bytes(b"fake-png")
             (root / "manifest.json").write_text(
-                json.dumps({"id": "quick-note", "name": "Quick Note", "version": "1.0.0"}),
+                json.dumps({"name": "Quick Note", "version": "1.0.0", "description": "Minimal note template."}),
                 encoding="utf-8",
             )
             (root / "main.tex").write_text(
@@ -129,9 +130,35 @@ class TestValidatorAndSecurity(unittest.TestCase):
                 encoding="utf-8",
             )
             tpl = TemplateLoader().load(root)
-            self.assertEqual(tpl.manifest.entrypoint, "main.tex")
-            self.assertEqual(tpl.manifest.assets, ["assets/logo.png"])
+            self.assertEqual(tpl.id, "quick-note")
+            self.assertEqual(tpl.entrypoint, "main.tex")
+            self.assertEqual(tpl.assets, ["assets/logo.png"])
+            self.assertIsNone(tpl.preview_path)
             self.assertEqual(TemplateValidator().validate(tpl), [])
+
+            # preview.png at template root is auto-discovered (and not staged as a LaTeX asset)
+            (root / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            tpl2 = TemplateLoader().load(root)
+            self.assertEqual(tpl2.preview_path, (root / "preview.png").resolve())
+            self.assertEqual(tpl2.assets, ["assets/logo.png"])
+            self.assertEqual(TemplateValidator().validate(tpl2), [])
+
+            # GitHub origin in .git/config derives io.github.<owner>.<repo>
+            (root / ".git").mkdir()
+            (root / ".git" / "config").write_text(
+                '[remote "origin"]\n\turl = https://github.com/Litho-MD/template-quick-note.git\n',
+                encoding="utf-8",
+            )
+            tpl3 = TemplateLoader([Path(td)]).load("io.github.litho-md.template-quick-note")
+            self.assertEqual(tpl3.id, "io.github.litho-md.template-quick-note")
+
+            # Removed fields (id/author/license/preview/assets) are rejected by manifest schema
+            (root / "manifest.json").write_text(
+                json.dumps({"id": "quick-note", "name": "Quick Note", "version": "1.0.0", "description": "Invalid."}),
+                encoding="utf-8",
+            )
+            tpl4 = TemplateLoader().load(root)
+            self.assertTrue(any(d.code == "VAL_MANIFEST_SCHEMA" for d in TemplateValidator().validate(tpl4)))
 
 
 class TestBinderAndCodegen(unittest.TestCase):
@@ -183,7 +210,7 @@ class TestBinderAndCodegen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "manifest.json").write_text(
-                json.dumps({"id": "minimal-article", "name": "Minimal Article", "version": "1.0.0"}),
+                json.dumps({"name": "Minimal Article", "version": "1.0.0", "description": "Minimal article."}),
                 encoding="utf-8",
             )
             (root / "main.tex").write_text(
@@ -280,7 +307,7 @@ class TestBinderAndCodegen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "manifest.json").write_text(
-                json.dumps({"id": "gen-test", "name": "Gen Test", "version": "1.0.0"}),
+                json.dumps({"name": "Gen Test", "version": "1.0.0", "description": "General features test."}),
                 encoding="utf-8",
             )
             (root / "main.tex").write_text(
@@ -361,7 +388,7 @@ class TestBinderAndCodegen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "manifest.json").write_text(
-                json.dumps({"id": "adv-tpl", "name": "Adv", "version": "1.0.0"}),
+                json.dumps({"name": "Adv", "version": "1.0.0", "description": "Advanced template test."}),
                 encoding="utf-8",
             )
             (root / "schema.json").write_text(
@@ -410,7 +437,7 @@ class TestBinderAndCodegen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "manifest.json").write_text(
-                json.dumps({"id": "bad-pkg", "name": "Bad Pkg", "version": "1.0.0"}),
+                json.dumps({"name": "Bad Pkg", "version": "1.0.0", "description": "Unvetted package test."}),
                 encoding="utf-8",
             )
             (root / "schema.json").write_text(

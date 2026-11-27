@@ -29,14 +29,14 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
 
             self.assertTrue(out_pdf.is_file())
             self.assertTrue(result.pdf_bytes.startswith(b"%PDF-"))
-            self.assertEqual(result.template_id, "uet-thesis")
+            self.assertEqual(result.template_id, "io.github.litho-md.template-uet-thesis")
             self.assertEqual(result.template_version, "1.0.0")
             self.assertLess(result.duration_sec, 10.0)
 
             # 1. Verify byte-for-byte exact Markdown restoration
             restored = interp.extract_source(out_pdf)
             self.assertEqual(restored.markdown_source, original_md)
-            self.assertEqual(restored.template_id, "uet-thesis")
+            self.assertEqual(restored.template_id, "io.github.litho-md.template-uet-thesis")
             self.assertEqual(restored.template_version, "1.0.0")
 
             # 2. Verify generated PDF passes strict structural check with qpdf

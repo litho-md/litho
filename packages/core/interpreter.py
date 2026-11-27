@@ -286,7 +286,7 @@ class Interpreter:
             compiled = self.compiler.compile(
                 tex_source,
                 template_root=template.root,
-                assets=template.manifest.assets,
+                assets=template.assets,
                 document_dir=doc_dir,
                 document_assets=local_assets,
                 graphics_paths=template.graphics_paths,

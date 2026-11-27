@@ -13,6 +13,28 @@ from ..diagnostics import Diagnostic, LithoError
 _USEPACKAGE_RE = re.compile(r"\\usepackage(?:\[[^\]]*\])?\{([^}]+)\}")
 _GRAPHICSPATH_RE = re.compile(r"\\graphicspath\{((?:\{[^{}]+\})+)\}")
 _BRACE_DIR_RE = re.compile(r"\{([^{}]+)\}")
+_GH_ORIGIN_RE = re.compile(
+    r'\[remote\s+"origin"\][^\[]*?url\s*=\s*'
+    r"(?:https?://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+    r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?\s*$",
+    re.MULTILINE,
+)
+
+
+def derive_template_id(root: Path) -> str:
+    """Derive reverse-DNS template ID (`io.github.<owner>.<repo>`) from .git/config or folder name."""
+    git_cfg = root / ".git" / "config"
+    if git_cfg.is_file():
+        try:
+            text = git_cfg.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            text = ""
+        if m := _GH_ORIGIN_RE.search(text):
+            return f"io.github.{m.group(1).lower()}.{m.group(2).lower()}"
+    name = root.name
+    if name.startswith("io.github."):
+        return name.lower()
+    return name.removeprefix("template-")
 
 
 @dataclass(frozen=True)
@@ -47,17 +69,10 @@ class TemplateSchema:
 
 @dataclass(frozen=True)
 class TemplateManifest:
-    id: str
     name: str
     version: str
     description: str = ""
-    license: str = "MIT"
-    authors: list[str] = field(default_factory=list)
     schema_path: str = "schema.json"
-    assets: list[str] = field(default_factory=list)
-    entrypoint: str = "template/main.tex"
-    category: str = "other"
-    tags: list[str] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -67,11 +82,11 @@ class Template:
     manifest: TemplateManifest
     schema: TemplateSchema
     entrypoint_source: str
+    id: str = ""
+    entrypoint: str = "template/main.tex"
+    assets: list[str] = field(default_factory=list)
+    preview_path: Path | None = None
     graphics_paths: list[str] = field(default_factory=list)
-
-    @property
-    def id(self) -> str:
-        return self.manifest.id
 
     @property
     def version(self) -> str:
@@ -164,19 +179,22 @@ class TemplateLoader:
             return direct.resolve()
 
         ref_str = str(template_ref)
+        ref_low = ref_str.lower()
+        repo_hint = ref_low.split(".", 3)[3] if ref_low.startswith("io.github.") and ref_low.count(".") >= 3 else ""
         for base in self.search_paths:
             if not base.is_dir():
                 continue
-            for candidate in (base / ref_str, base / f"template-{ref_str}"):
+            candidates = [base / ref_str, base / f"template-{ref_str}"]
+            if repo_hint:
+                candidates.extend([base / repo_hint, base / f"template-{repo_hint}"])
+            for candidate in candidates:
                 if candidate.is_dir() and (candidate / "manifest.json").is_file():
                     return candidate.resolve()
             for manifest_file in base.glob("*/manifest.json"):
-                try:
-                    data = json.loads(manifest_file.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    continue
-                if data.get("id") == ref_str:
-                    return manifest_file.parent.resolve()
+                tpl_dir = manifest_file.parent.resolve()
+                derived = derive_template_id(tpl_dir).lower()
+                if ref_low in {derived, tpl_dir.name.lower(), tpl_dir.name.lower().removeprefix("template-")}:
+                    return tpl_dir
 
         raise LithoError(
             f"Template not found: {template_ref}",
@@ -194,31 +212,25 @@ class TemplateLoader:
                 [Diagnostic("error", "LOAD_MANIFEST", str(exc), source=str(manifest_path))],
             ) from exc
 
-        raw_author = m_raw.get("author")
-        if isinstance(raw_author, list):
-            authors = [str(a) for a in raw_author]
-        elif raw_author:
-            authors = [str(raw_author)]
-        else:
-            authors = []
-
-        if "assets" in m_raw:
-            assets = list(m_raw["assets"])
-        else:
-            assets_dir = root / "assets"
-            assets = (
-                sorted(
-                    str(p.relative_to(root).as_posix())
-                    for p in assets_dir.rglob("*")
-                    if p.is_file() and not p.name.startswith(".")
-                )
-                if assets_dir.is_dir()
-                else []
+        # Auto-discover assets/ and preview.png from repo conventions
+        assets_dir = root / "assets"
+        assets = (
+            sorted(
+                str(p.relative_to(root).as_posix())
+                for p in assets_dir.rglob("*")
+                if p.is_file() and not p.name.startswith(".")
             )
+            if assets_dir.is_dir()
+            else []
+        )
+        preview_candidate = root / "preview.png"
+        preview_path = (
+            _resolve_inside(root, "preview.png", "preview")
+            if preview_candidate.exists() and preview_candidate.is_file()
+            else None
+        )
 
-        if "entrypoint" in m_raw:
-            entrypoint = m_raw["entrypoint"]
-        elif (root / "template" / "main.tex").is_file():
+        if (root / "template" / "main.tex").is_file():
             entrypoint = "template/main.tex"
         elif (root / "main.tex").is_file():
             entrypoint = "main.tex"
@@ -229,25 +241,18 @@ class TemplateLoader:
         schema_rel = m_raw.get("schema", "schema.json")
 
         manifest = TemplateManifest(
-            id=m_raw.get("id", ""),
             name=m_raw.get("name", ""),
             version=m_raw.get("version", ""),
             description=m_raw.get("description", ""),
-            license=m_raw.get("license", "MIT"),
-            authors=authors,
             schema_path=schema_rel,
-            assets=assets,
-            entrypoint=entrypoint,
-            category=m_raw.get("category", "other"),
-            tags=m_raw.get("tags", []),
             raw=m_raw,
         )
 
-        entry_file = _resolve_inside(root, manifest.entrypoint, "entrypoint")
+        entry_file = _resolve_inside(root, entrypoint, "entrypoint")
         if not entry_file.is_file():
             raise LithoError(
-                f"Missing template entrypoint: {manifest.entrypoint}",
-                [Diagnostic("error", "LOAD_ENTRYPOINT_MISSING", f"Missing entrypoint: {manifest.entrypoint}")],
+                f"Missing template entrypoint: {entrypoint}",
+                [Diagnostic("error", "LOAD_ENTRYPOINT_MISSING", f"Missing entrypoint: {entrypoint}")],
             )
         entrypoint_source = entry_file.read_text(encoding="utf-8")
 
@@ -299,5 +304,9 @@ class TemplateLoader:
             manifest=manifest,
             schema=schema,
             entrypoint_source=entrypoint_source,
+            id=derive_template_id(root),
+            entrypoint=entrypoint,
+            assets=assets,
+            preview_path=preview_path,
             graphics_paths=_extract_graphics_paths(entrypoint_source),
         )

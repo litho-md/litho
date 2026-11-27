@@ -173,9 +173,9 @@ class TemplateValidator:
                     )
                 )
 
-        # 4. Verify declared assets exist inside package root
+        # 4. Verify discovered assets exist inside package root (blocks symlink escapes)
         root_resolved = template.root.resolve()
-        for asset in template.manifest.assets:
+        for asset in template.assets:
             asset_path = (root_resolved / asset).resolve()
             try:
                 asset_path.relative_to(root_resolved)
@@ -185,7 +185,7 @@ class TemplateValidator:
                         severity="error",
                         code="VAL_ASSET_TRAVERSAL",
                         message=f"Asset path escapes package root: {asset}",
-                        source="manifest.json",
+                        source="assets",
                     )
                 )
                 continue
@@ -194,8 +194,8 @@ class TemplateValidator:
                     Diagnostic(
                         severity="error",
                         code="VAL_ASSET_MISSING",
-                        message=f"Declared asset not found in package: {asset}",
-                        source="manifest.json",
+                        message=f"Asset not found in package: {asset}",
+                        source="assets",
                     )
                 )
 
@@ -206,7 +206,7 @@ class TemplateValidator:
                     severity="error",
                     code="VAL_MISSING_BODY_HOOK",
                     message="Template entrypoint must contain a '{{body}}' placeholder.",
-                    source=template.manifest.entrypoint,
+                    source=template.entrypoint,
                 )
             )
 
