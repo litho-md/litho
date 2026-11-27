@@ -1,0 +1,101 @@
+(* ============================================================================
+ * Litho Markdown Dialect — Formal 3-Tier Grammar (EBNF)
+ * Spec ID: SCP-01 / OBJ-01 / FR-01
+ * Baseline: CommonMark 0.31 + Technical Extensions + Template Shortcodes
+ * ============================================================================ *)
+
+document        = [ frontmatter ] , { block } , EOF ;
+
+(* --- Frontmatter (YAML 1.2 subset, validated against template schema.json) --- *)
+frontmatter     = "---" , NEWLINE , yaml_body , "---" , NEWLINE ;
+
+(* --- Blocks --- *)
+block           = blank_line
+                | shortcode_block      (* Tier 3 *)
+                | math_block           (* Tier 2 *)
+                | code_fence           (* Tier 1 + Tier 2 mermaid *)
+                | heading              (* Tier 1 *)
+                | thematic_break       (* Tier 1 *)
+                | blockquote           (* Tier 1 *)
+                | table                (* Tier 2 *)
+                | list                 (* Tier 1 *)
+                | paragraph ;          (* Tier 1 *)
+
+(* --- Tier 1: CommonMark Baseline Blocks --- *)
+heading         = hashes , SP , inline_seq , NEWLINE ;
+hashes          = "#" | "##" | "###" | "####" | "#####" | "######" ;
+
+thematic_break  = ( "---" | "***" | "___" ) , { SP } , NEWLINE ;
+
+code_fence      = "```" , [ info_string ] , NEWLINE , { code_line } , "```" , NEWLINE ;
+(* When info_string == "mermaid", AST emits MermaidBlock (Tier 2). *)
+
+blockquote      = ">" , [ SP ] , line_text , NEWLINE , { ">" , [ SP ] , line_text , NEWLINE } ;
+
+list            = unordered_list | ordered_list ;
+unordered_list  = { ( "-" | "*" | "+" ) , SP , inline_seq , NEWLINE } ;
+ordered_list    = { digits , "." , SP , inline_seq , NEWLINE } ;
+
+paragraph       = inline_seq , NEWLINE , { non_block_line } ;
+
+(* --- Tier 2: Extended Technical Blocks --- *)
+math_block      = "$$" , NEWLINE , { math_line } , "$$" , NEWLINE ;
+
+table           = table_row , table_sep , { table_row } ;
+table_row       = "|" , cell , { "|" , cell } , "|" , NEWLINE ;
+table_sep       = "|" , align_spec , { "|" , align_spec } , "|" , NEWLINE ;
+align_spec      = [ ":" ] , "---" , { "-" } , [ ":" ] ;
+
+(* --- Tier 2 Built-in Shortcodes (core, overridable by Tier 3 schema.json) ---
+ * Block:  :::table, :::figure (alias :::diagram), :::callout, :::note, :::tip,
+ *         :::important, :::warning, :::caution, :::center, :::right, :::box,
+ *         :::columns / :::col, :::appendix, :::references, :::pagebreak
+ *         (Supports variable-length colon fences :::: wrapping ::: and > [!NOTE] GitHub alert sugar)
+ * Inline: {{ref id="..." kind="..."}} / [#id], {{kbd keys="Ctrl+C"}} / [[Ctrl+C]],
+ *         {{var_name}} (frontmatter vars:), ![alt](src "title"){width=60%}
+ * Blocks: task lists (- [x], - [ ], - [/]), multi-block list items, definition lists (Term / : Def),
+ *         table caption (: Caption), labeled equations ($$ ... $$ {#eq:id}), HTML comments stripped
+ * Inline: backslash escapes (\$, \*), ~~strike~~, ^sup^, ~sub~, ^^smallcaps^^,
+ *         ==highlight==, ++underline++, ^[inline footnote], [^id]
+ * Heading anchors: # Title (auto-slugged) or # Title {#custom:id}
+ *)
+
+(* --- Tier 3: Template-Declared Block Shortcode --- *)
+shortcode_block = ":::" , identifier , { SP , attr } , NEWLINE
+                , { block }
+                , ":::" , NEWLINE ;
+
+(* --- Inlines --- *)
+inline_seq      = { inline } ;
+inline          = shortcode_inline     (* Tier 3 *)
+                | inline_code          (* Tier 1 *)
+                | inline_math          (* Tier 2 *)
+                | citation             (* Tier 2 *)
+                | image                (* Tier 1 *)
+                | link                 (* Tier 1 *)
+                | highlight            (* Tier 2 *)
+                | underline            (* Tier 2 *)
+                | strong               (* Tier 1 *)
+                | emphasis             (* Tier 1 *)
+                | text ;               (* Tier 1 *)
+
+inline_code     = "`" , { char - "`" } , "`" ;
+inline_math     = "$" , { char - "$" - NEWLINE } , "$" ;
+citation        = "[@" , cite_key , { ";" , [ SP ] , "@" , cite_key } , "]" ;
+image           = "![" , inline_seq , "](" , url , [ SP , quoted_str ] , ")" ;
+link            = "[" , inline_seq , "](" , url , ")" ;
+highlight       = "==" , inline_seq , "==" ;
+underline       = "++" , inline_seq , "++" ;
+strong          = ( "**" , inline_seq , "**" ) | ( "__" , inline_seq , "__" ) ;
+emphasis        = ( "*" , inline_seq , "*" ) | ( "_" , inline_seq , "_" ) ;
+
+(* --- Tier 3: Template-Declared Inline Shortcode --- *)
+shortcode_inline = "{{" , [ SP ] , identifier , { SP , attr } , [ SP ] , "}}" ;
+
+(* --- Attributes & Lexical Primitives --- *)
+attr            = identifier , "=" , ( quoted_str | bare_value )
+                | identifier ;         (* boolean flag -> true *)
+identifier      = letter , { letter | digit | "_" | "-" } ;
+cite_key        = ( letter | digit ) , { letter | digit | "_" | "-" | ":" } ;
+quoted_str      = '"' , { char - '"' } , '"' ;
+bare_value      = { char - SP - NEWLINE - "}" } ;
