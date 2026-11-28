@@ -142,18 +142,22 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
             MetadataEmbedder().extract(fake_pdf)
         self.assertEqual(ctx.exception.diagnostics[0].code, "META_NOT_FOUND")
 
-    def test_uni_assignment_and_modern_notes_templates_end_to_end(self) -> None:
+    def test_default_assignment_and_notes_templates_end_to_end(self) -> None:
         interp = Interpreter()
         templates_root = LITHO_ROOT.parent / "templates"
 
         for tpl_id, expected_snippets in [
             (
+                "template-default",
+                ["Project Overview", "Core Pipeline Stages", "Lexer & Parser"],
+            ),
+            (
                 "template-uni-assignment",
                 ["Submitted By", "Submitted To", "CS-301", "Question 1", "Scheduling Comparison Table", "Context Switch"],
             ),
             (
-                "template-modern-notes",
-                ["Compiler Design", "Litho 3-Tier Markdown", "NOTE", "TIP", "WARNING", "--shell-escape", "Exam Day Reminders", "all for now"],
+                "template-notes",
+                ["Compiler Design", "Litho 3-Tier Markdown", "NOTE", "TIP", "WARNING", "--shell-escape", "all for now"],
             ),
         ]:
             self.assertEqual(interp.validate_template(tpl_id), [])
@@ -181,7 +185,7 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
         url = "https://github.com/abdxdev/markdown-latex-pdf-builder/blob/main/test/image.jpg?raw=true"
         md = (
             "---\n"
-            "template: template-modern-notes\n"
+            "template: template-notes\n"
             'title: "Remote Image Test"\n'
             "---\n\n"
             f'![Remote Sample]({url} "Fetched From GitHub")\n'

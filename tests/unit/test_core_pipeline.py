@@ -308,7 +308,7 @@ class TestBinderAndCodegen(unittest.TestCase):
     def test_kbd_double_bracket_shorthand(self) -> None:
         interp = Interpreter()
         md = (
-            "---\ntemplate: template-modern-notes\ntitle: \"Kbd\"\n---\n\n"
+            "---\ntemplate: template-notes\ntitle: \"Kbd\"\n---\n\n"
             "Use [[Ctrl]], [[Ctrl+Shift+P]], and [[Alt] + [Enter]] (not `[[raw]]`).\n"
         )
         tex, _, _, diags = interp.generate_tex(md, is_text=True)
