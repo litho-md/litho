@@ -13,28 +13,11 @@ from ..diagnostics import Diagnostic, LithoError
 _USEPACKAGE_RE = re.compile(r"\\usepackage(?:\[[^\]]*\])?\{([^}]+)\}")
 _GRAPHICSPATH_RE = re.compile(r"\\graphicspath\{((?:\{[^{}]+\})+)\}")
 _BRACE_DIR_RE = re.compile(r"\{([^{}]+)\}")
-_GH_ORIGIN_RE = re.compile(
-    r'\[remote\s+"origin"\][^\[]*?url\s*=\s*'
-    r"(?:https?://github\.com/|ssh://git@github\.com/|git@github\.com:)"
-    r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?\s*$",
-    re.MULTILINE,
-)
 
 
 def derive_template_id(root: Path) -> str:
-    """Derive reverse-DNS template ID (`io.github.<owner>.<repo>`) from .git/config or folder name."""
-    git_cfg = root / ".git" / "config"
-    if git_cfg.is_file():
-        try:
-            text = git_cfg.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            text = ""
-        if m := _GH_ORIGIN_RE.search(text):
-            return f"io.github.{m.group(1).lower()}.{m.group(2).lower()}"
-    name = root.name
-    if name.startswith("io.github."):
-        return name.lower()
-    return name.removeprefix("template-")
+    """Derive template ID strictly from its folder name (local folder name or marketplace io.github.<owner>.<repo>)."""
+    return root.resolve().name
 
 
 @dataclass(frozen=True)
@@ -204,22 +187,17 @@ class TemplateLoader:
         if direct.is_dir() and (direct / "manifest.json").is_file():
             return direct.resolve()
 
-        ref_str = str(template_ref)
+        ref_str = str(template_ref).strip()
         ref_low = ref_str.lower()
-        repo_hint = ref_low.split(".", 3)[3] if ref_low.startswith("io.github.") and ref_low.count(".") >= 3 else ""
         for base in self.search_paths:
             if not base.is_dir():
                 continue
-            candidates = [base / ref_str, base / f"template-{ref_str}"]
-            if repo_hint:
-                candidates.extend([base / repo_hint, base / f"template-{repo_hint}"])
-            for candidate in candidates:
-                if candidate.is_dir() and (candidate / "manifest.json").is_file():
-                    return candidate.resolve()
+            exact = base / ref_str
+            if exact.is_dir() and (exact / "manifest.json").is_file():
+                return exact.resolve()
             for manifest_file in base.glob("*/manifest.json"):
                 tpl_dir = manifest_file.parent.resolve()
-                derived = derive_template_id(tpl_dir).lower()
-                if ref_low in {derived, tpl_dir.name.lower(), tpl_dir.name.lower().removeprefix("template-")}:
+                if tpl_dir.name.lower() == ref_low:
                     return tpl_dir
 
         raise LithoError(

@@ -29,14 +29,14 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
 
             self.assertTrue(out_pdf.is_file())
             self.assertTrue(result.pdf_bytes.startswith(b"%PDF-"))
-            self.assertEqual(result.template_id, "io.github.litho-md.template-uet-thesis")
+            self.assertEqual(result.template_id, "template-uet-thesis")
             self.assertEqual(result.template_version, "1.0.0")
             self.assertLess(result.duration_sec, 10.0)
 
             # 1. Verify byte-for-byte exact Markdown restoration
             restored = interp.extract_source(out_pdf)
             self.assertEqual(restored.markdown_source, original_md)
-            self.assertEqual(restored.template_id, "io.github.litho-md.template-uet-thesis")
+            self.assertEqual(restored.template_id, "template-uet-thesis")
             self.assertEqual(restored.template_version, "1.0.0")
 
             # 2. Verify generated PDF passes strict structural check with qpdf
@@ -49,17 +49,18 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
                 info = subprocess.run(["pdfinfo", "-meta", str(out_pdf)], capture_output=True, text=True)
                 self.assertEqual(info.returncode, 0)
                 self.assertIn("litho:templateId", info.stdout)
-                self.assertIn("uet-thesis", info.stdout)
+                self.assertIn("template-uet-thesis", info.stdout)
 
-            # 4. Verify rendered text includes TOC/LOF/LOT, Appendix A, References, and resolved refs (no '??')
+            # 4. Verify rendered text includes TOC/LOF/LOT, tables, appendices, References, and resolved refs (no '??')
             if shutil.which("pdftotext"):
                 txt = subprocess.run(["pdftotext", str(out_pdf), "-"], capture_output=True, text=True).stdout
                 self.assertIn("Contents", txt)
                 self.assertIn("List of Figures", txt)
                 self.assertIn("List of Tables", txt)
                 self.assertIn("Table 1.1", txt)
-                self.assertIn("Figure 2.1", txt)
+                self.assertIn("Table 2.1", txt)
                 self.assertIn("Appendix A", txt)
+                self.assertIn("Appendix B", txt)
                 self.assertIn("References", txt)
                 self.assertNotIn("??", txt)
 
@@ -78,7 +79,7 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
             md_path = work / "thesis.md"
             md_path.write_text(
                 "---\n"
-                "template: uet-thesis\n"
+                "template: template-uet-thesis\n"
                 'title: "Full UET Thesis Parity Test"\n'
                 "authors:\n"
                 '  - name: "Abdul Rahman"\n'
@@ -114,7 +115,7 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
         interp = Interpreter()
         tricky_md = (
             "---\r\n"
-            "template: uet-thesis\r\n"
+            "template: template-uet-thesis\r\n"
             'title: "Unicode & CRLF Test"\r\n'
             "authors:\r\n  - \"Test Author\"\r\n"
             'supervisor: "Dr. X"\r\n'
@@ -147,16 +148,16 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
 
         for tpl_id, expected_snippets in [
             (
-                "uni-assignment",
+                "template-uni-assignment",
                 ["Submitted By", "Submitted To", "CS-301", "Question 1", "Scheduling Comparison Table", "Context Switch"],
             ),
             (
-                "modern-notes",
+                "template-modern-notes",
                 ["Compiler Design", "Litho 3-Tier Markdown", "NOTE", "TIP", "WARNING", "--shell-escape", "Exam Day Reminders", "all for now"],
             ),
         ]:
             self.assertEqual(interp.validate_template(tpl_id), [])
-            sample = templates_root / f"template-{tpl_id}" / "examples" / "sample.md"
+            sample = templates_root / tpl_id / "examples" / "sample.md"
             original_md = sample.read_text(encoding="utf-8")
 
             with tempfile.TemporaryDirectory() as td:
@@ -180,7 +181,7 @@ class TestEndToEndBuildAndRoundTrip(unittest.TestCase):
         url = "https://github.com/abdxdev/markdown-latex-pdf-builder/blob/main/test/image.jpg?raw=true"
         md = (
             "---\n"
-            "template: modern-notes\n"
+            "template: template-modern-notes\n"
             'title: "Remote Image Test"\n'
             "---\n\n"
             f'![Remote Sample]({url} "Fetched From GitHub")\n'

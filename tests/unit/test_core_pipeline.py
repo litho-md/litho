@@ -33,7 +33,7 @@ class TestParserAndAST(unittest.TestCase):
     def test_parses_all_three_tiers(self) -> None:
         md = (
             "---\n"
-            "template: uet-thesis\n"
+            "template: template-uet-thesis\n"
             'title: "Test Doc"\n'
             "---\n\n"
             "# Heading 1\n\n"
@@ -46,7 +46,7 @@ class TestParserAndAST(unittest.TestCase):
         )
         doc, diags = Parser.parse_text(md)
         self.assertEqual([d for d in diags if d.severity == "error"], [])
-        self.assertEqual(doc.frontmatter["template"], "uet-thesis")
+        self.assertEqual(doc.frontmatter["template"], "template-uet-thesis")
         kinds = [node.kind for node in doc.children]
         self.assertEqual(
             kinds,
@@ -75,7 +75,8 @@ class TestParserAndAST(unittest.TestCase):
 class TestValidatorAndSecurity(unittest.TestCase):
     def test_flagship_uet_thesis_passes_validation(self) -> None:
         loader = TemplateLoader([TEMPLATES_DIR])
-        tpl = loader.load("uet-thesis")
+        tpl = loader.load("template-uet-thesis")
+        self.assertEqual(tpl.id, "template-uet-thesis")
         diags = TemplateValidator().validate(tpl)
         self.assertEqual(diags, [])
 
@@ -130,7 +131,7 @@ class TestValidatorAndSecurity(unittest.TestCase):
                 encoding="utf-8",
             )
             tpl = TemplateLoader().load(root)
-            self.assertEqual(tpl.id, "quick-note")
+            self.assertEqual(tpl.id, "template-quick-note")
             self.assertEqual(tpl.entrypoint, "main.tex")
             self.assertEqual(tpl.assets, ["media/logo.png"])
             self.assertIsNone(tpl.preview_path)
@@ -143,32 +144,51 @@ class TestValidatorAndSecurity(unittest.TestCase):
             self.assertEqual(tpl2.assets, ["media/logo.png"])
             self.assertEqual(TemplateValidator().validate(tpl2), [])
 
-            # GitHub origin in .git/config derives io.github.<owner>.<repo>
+            # Local folder stays identified strictly by its folder name even if .git/config points at GitHub
             (root / ".git").mkdir()
             (root / ".git" / "config").write_text(
                 '[remote "origin"]\n\turl = https://github.com/Litho-MD/template-quick-note.git\n',
                 encoding="utf-8",
             )
-            tpl3 = TemplateLoader([Path(td)]).load("io.github.litho-md.template-quick-note")
-            self.assertEqual(tpl3.id, "io.github.litho-md.template-quick-note")
+            tpl3 = TemplateLoader([Path(td)]).load("template-quick-note")
+            self.assertEqual(tpl3.id, "template-quick-note")
+            with self.assertRaises(LithoError):
+                TemplateLoader([Path(td)]).load("quick-note")
+            with self.assertRaises(LithoError):
+                TemplateLoader([Path(td)]).load("io.github.litho-md.template-quick-note")
 
-            # Removed fields (id/author/license/preview/assets) are rejected by manifest schema
+            # Marketplace-downloaded folder named by registry ID uses that exact folder name as its ID
+            mkt_root = Path(td) / "io.github.litho-md.template-quick-note"
+            mkt_root.mkdir()
+            (mkt_root / "manifest.json").write_text(
+                json.dumps({"name": "Quick Note", "version": "1.0.0", "description": "Marketplace copy."}),
+                encoding="utf-8",
+            )
+            (mkt_root / "main.tex").write_text(
+                "\\documentclass{article}\n\\begin{document}\n{{body}}\n\\end{document}\n",
+                encoding="utf-8",
+            )
+            tpl_mkt = TemplateLoader([Path(td)]).load("io.github.litho-md.template-quick-note")
+            self.assertEqual(tpl_mkt.id, "io.github.litho-md.template-quick-note")
+
+            # Removed `id` property in manifest.json is rejected by manifest schema and ignored by loader
             (root / "manifest.json").write_text(
-                json.dumps({"id": "quick-note", "name": "Quick Note", "version": "1.0.0", "description": "Invalid."}),
+                json.dumps({"id": "custom-id", "name": "Quick Note", "version": "1.0.0", "description": "Invalid."}),
                 encoding="utf-8",
             )
             tpl4 = TemplateLoader().load(root)
+            self.assertEqual(tpl4.id, "template-quick-note")
             self.assertTrue(any(d.code == "VAL_MANIFEST_SCHEMA" for d in TemplateValidator().validate(tpl4)))
 
 
 class TestBinderAndCodegen(unittest.TestCase):
     def setUp(self) -> None:
-        self.tpl = TemplateLoader([TEMPLATES_DIR]).load("uet-thesis")
+        self.tpl = TemplateLoader([TEMPLATES_DIR]).load("template-uet-thesis")
 
     def test_binder_enforces_required_fields_and_shortcodes(self) -> None:
         md = (
             "---\n"
-            "template: uet-thesis\n"
+            "template: template-uet-thesis\n"
             'session: "invalid-session"\n'
             "---\n\n"
             ":::nonexistent\nHello\n:::\n\n"
@@ -187,23 +207,23 @@ class TestBinderAndCodegen(unittest.TestCase):
         interp = Interpreter()
         md = (
             "---\n"
-            "template: uet-thesis\n"
+            "template: template-uet-thesis\n"
             'title: "Safety & Escaping 100%"\n'
             "authors:\n  - Alice\n"
             'supervisor: "Dr. Bob"\n'
             "---\n\n"
-            "[Click](javascript:alert(1)) and [Safe](https://example.com) {{badge label=\"R&D\"}}\n"
+            "[Click](javascript:alert(1)) and [Safe](https://example.com) — R&D 100%.\n"
         )
         tex, _, _, _ = interp.generate_tex(md, is_text=True)
         self.assertIn(r"Safety \& Escaping 100\%", tex)
         self.assertNotIn("javascript:", tex)
         self.assertIn(r"\href{https://example.com}{Safe}", tex)
-        self.assertIn(r"\colorbox{blue!12}{\texttt{R\&D}}", tex)
+        self.assertIn(r"R\&D 100\%", tex)
 
     def test_generate_tex_raises_litho_error_on_schema_violation(self) -> None:
         interp = Interpreter()
         with self.assertRaises(LithoError) as ctx:
-            interp.generate_tex("---\ntemplate: uet-thesis\n---\nMissing required fields\n", is_text=True)
+            interp.generate_tex("---\ntemplate: template-uet-thesis\n---\nMissing required fields\n", is_text=True)
         self.assertTrue(any(d.code == "BIND_MISSING_FIELD" for d in ctx.exception.diagnostics))
 
     def test_tier2_builtins_work_in_minimal_template_and_tier3_overrides(self) -> None:
@@ -245,19 +265,29 @@ class TestBinderAndCodegen(unittest.TestCase):
             self.assertIn(r"\appendix", tex)
             self.assertIn(r"\section*{References}", tex)
 
-            # Tier-3 override in uet-thesis wins over Tier-2 callout
-            uet_md = (
-                "---\ntemplate: uet-thesis\ntitle: \"T\"\nauthors:\n  - A\nsupervisor: \"S\"\n---\n\n"
-                ':::callout title="Branded"\nBody\n:::\n'
+            # Tier-3 override in schema.json wins over Tier-2 built-in callout
+            (root / "schema.json").write_text(
+                json.dumps(
+                    {
+                        "shortcodes": {
+                            "callout": {
+                                "params": {"title": {"default": "Note"}},
+                                "latex_template": "\\begin{quote}\\textbf{[CUSTOM {{title}}]} {{body}}\\end{quote}",
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
             )
-            uet_tex, _, _, _ = interp.generate_tex(uet_md, is_text=True)
-            self.assertIn("colback=ExampleGray, colframe=PlaceholderBlue", uet_tex)
+            override_md = ':::callout title="Branded"\nBody\n:::\n'
+            override_tex, _, _, _ = interp.generate_tex(override_md, template_ref=root, is_text=True)
+            self.assertIn(r"\textbf{[CUSTOM Branded]}", override_tex)
 
     def test_auto_heading_slug_labels_and_deduplication(self) -> None:
         interp = Interpreter()
         md = (
             "---\n"
-            "template: uet-thesis\n"
+            "template: template-uet-thesis\n"
             'title: "Slug Test"\n'
             "authors:\n  - A\n"
             'supervisor: "S"\n'
@@ -278,7 +308,7 @@ class TestBinderAndCodegen(unittest.TestCase):
     def test_kbd_double_bracket_shorthand(self) -> None:
         interp = Interpreter()
         md = (
-            "---\ntemplate: modern-notes\ntitle: \"Kbd\"\n---\n\n"
+            "---\ntemplate: template-modern-notes\ntitle: \"Kbd\"\n---\n\n"
             "Use [[Ctrl]], [[Ctrl+Shift+P]], and [[Alt] + [Enter]] (not `[[raw]]`).\n"
         )
         tex, _, _, diags = interp.generate_tex(md, is_text=True)
@@ -291,7 +321,7 @@ class TestBinderAndCodegen(unittest.TestCase):
     def test_xltabular_omits_continue_lines_and_sizes_columns_by_content(self) -> None:
         interp = Interpreter()
         md = (
-            "---\ntemplate: uet-thesis\ntitle: \"Tbl\"\nauthors:\n  - A\nsupervisor: \"S\"\n---\n\n"
+            "---\ntemplate: template-uet-thesis\ntitle: \"Tbl\"\nauthors:\n  - A\nsupervisor: \"S\"\n---\n\n"
             "| ID | Description of the system component |\n"
             "| :--- | :--- |\n"
             "| A1 | Handles parsing, binding, and code generation cleanly. |\n"
