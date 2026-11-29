@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lithomd.tech/schemas/schema.schema.json",
+  "$id": "https://raw.githubusercontent.com/Litho-MD/litho-registry/main/schemas/schema.schema.json",
   "title": "Litho Template Schema",
   "type": "object",
   "additionalProperties": false,
