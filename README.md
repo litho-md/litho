@@ -1,22 +1,18 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/banner.svg?title=litho&amp;tagline=Python%20library%2C%20CLI%2C%20and%20MCP%20server&amp;kicker=PYTHON&amp;theme=dark">
-    <source media="(prefers-color-scheme: light)" srcset="https://lithomd.tech/api/svg/banner.svg?title=litho&amp;tagline=Python%20library%2C%20CLI%2C%20and%20MCP%20server&amp;kicker=PYTHON">
-    <img src="https://lithomd.tech/api/svg/banner.svg?title=litho&amp;tagline=Python%20library%2C%20CLI%2C%20and%20MCP%20server&amp;kicker=PYTHON" alt="litho — Python library, CLI, and MCP server">
-  </picture>
+  <img src="https://lithomd.tech/api/svg/banner.svg?title=litho&amp;tagline=Python%20library%2C%20CLI%2C%20and%20MCP%20server&amp;kicker=PYTHON&amp;theme=dark" alt="litho — Python library, CLI, and MCP server">
 </p>
 
 <p align="center">
-  <a href="https://lithomd.tech"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/button.svg?label=Website&amp;num=01&amp;theme=dark"><img src="https://lithomd.tech/api/svg/button.svg?label=Website&amp;num=01" alt="Litho Website"></picture></a>
-  <a href="https://docs.lithomd.tech"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/button.svg?label=Docs&amp;num=02&amp;theme=dark"><img src="https://lithomd.tech/api/svg/button.svg?label=Docs&amp;num=02" alt="Litho Docs"></picture></a>
-  <a href="https://editor.lithomd.tech"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/button.svg?label=Editor&amp;num=03&amp;theme=dark"><img src="https://lithomd.tech/api/svg/button.svg?label=Editor&amp;num=03" alt="Litho Editor"></picture></a>
-  <a href="https://download.lithomd.tech"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/button.svg?label=Download&amp;num=04&amp;theme=dark"><img src="https://lithomd.tech/api/svg/button.svg?label=Download&amp;num=04" alt="Litho Download"></picture></a>
-  <a href="https://marketplace.lithomd.tech"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lithomd.tech/api/svg/button.svg?label=Marketplace&amp;num=05&amp;theme=dark"><img src="https://lithomd.tech/api/svg/button.svg?label=Marketplace&amp;num=05" alt="Litho Marketplace"></picture></a>
+  <a href="https://lithomd.tech"><img src="https://lithomd.tech/api/svg/button.svg?label=Website&amp;num=01&amp;theme=dark" alt="Litho Website"></a>
+  <a href="https://docs.lithomd.tech"><img src="https://lithomd.tech/api/svg/button.svg?label=Docs&amp;num=02&amp;theme=dark" alt="Litho Docs"></a>
+  <a href="https://editor.lithomd.tech"><img src="https://lithomd.tech/api/svg/button.svg?label=Editor&amp;num=03&amp;theme=dark" alt="Litho Editor"></a>
+  <a href="https://download.lithomd.tech"><img src="https://lithomd.tech/api/svg/button.svg?label=Download&amp;num=04&amp;theme=dark" alt="Litho Download"></a>
+  <a href="https://marketplace.lithomd.tech"><img src="https://lithomd.tech/api/svg/button.svg?label=Marketplace&amp;num=05&amp;theme=dark" alt="Litho Marketplace"></a>
 </p>
 
 `litho` is the Python distribution for the Litho Markdown-to-LaTeX engine. It contains the shared interpreter, template validator and binder, LaTeX code generator, sandboxed build worker, command-line interface, and MCP server.
 
-The hosted HTTP conversion service lives separately in [`Litho-MD/litho-api`](https://github.com/Litho-MD/litho-api).
+The hosted HTTP conversion service lives separately in [`litho-md/litho-api`](https://github.com/litho-md/litho-api).
 
 ## What is included
 
@@ -89,7 +85,7 @@ The engine implements the Litho three-tier Markdown dialect:
 - **Tier 2** — technical extensions such as math blocks, Mermaid fences, tables, references, and built-in shortcodes.
 - **Tier 3** — template-defined frontmatter fields and shortcodes validated by each template's `schema.json`.
 
-The formal grammar is in [`spec/grammar/litho-dialect.ebnf`](spec/grammar/litho-dialect.ebnf), and the JSON schemas are in [`spec/schemas`](spec/schemas).
+The formal grammar is in [`spec/grammar/litho-dialect.ebnf`](spec/grammar/litho-dialect.ebnf), and the canonical JSON schemas live in [`litho-registry/schemas`](https://github.com/litho-md/litho-registry/tree/main/schemas).
 
 ## Security
 
@@ -106,7 +102,7 @@ The test suite includes unit tests for the pipeline and an end-to-end round-trip
 
 ## Related repositories
 
-- [`litho-api`](https://github.com/Litho-MD/litho-api) — hosted FastAPI conversion service
-- [`litho-web`](https://github.com/Litho-MD/litho-web) — docs, editor, downloads, and marketplace
-- [`litho-registry`](https://github.com/Litho-MD/litho-registry) — public JSON template registry
-- [`uet-fyp-docs`](https://github.com/Litho-MD/uet-fyp-docs) — proposal, design document, and academic deliverables
+- [`litho-api`](https://github.com/litho-md/litho-api) — hosted FastAPI conversion service
+- [`litho-web`](https://github.com/litho-md/litho-web) — docs, editor, downloads, and marketplace
+- [`litho-registry`](https://github.com/litho-md/litho-registry) — public JSON template registry
+- [`uet-fyp-docs`](https://github.com/litho-md/uet-fyp-docs) — proposal, design document, and academic deliverables

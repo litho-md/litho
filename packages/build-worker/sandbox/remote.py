@@ -92,7 +92,7 @@ def fetch_remote_image(url: str, policy: SandboxPolicy) -> tuple[str, bytes]:
     _validate_public_https_url(url)
 
     opener = urllib.request.build_opener(_SafeRedirectHandler(_validate_public_https_url))
-    req = urllib.request.Request(url, headers={"User-Agent": "Litho/0.1 (+https://github.com/Litho-MD)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Litho/0.1 (+https://github.com/litho-md)"})
 
     try:
         with opener.open(req, timeout=policy.remote_timeout_sec) as resp:

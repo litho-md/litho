@@ -147,7 +147,7 @@ class TestValidatorAndSecurity(unittest.TestCase):
             # Local folder stays identified strictly by its folder name even if .git/config points at GitHub
             (root / ".git").mkdir()
             (root / ".git" / "config").write_text(
-                '[remote "origin"]\n\turl = https://github.com/Litho-MD/template-quick-note.git\n',
+                '[remote "origin"]\n\turl = https://github.com/litho-md/template-quick-note.git\n',
                 encoding="utf-8",
             )
             tpl3 = TemplateLoader([Path(td)]).load("template-quick-note")

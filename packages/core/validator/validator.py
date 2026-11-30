@@ -84,8 +84,8 @@ _USEPACKAGE_RE = re.compile(r"\\usepackage(?:\[[^\]]*\])?\{([^}]+)\}")
 
 
 def _default_schema_dir() -> Path:
-    # litho/packages/core/validator/validator.py -> litho/spec/schemas
-    return Path(__file__).resolve().parents[3] / "spec" / "schemas"
+    # Canonical schemas live in the sibling litho-registry repository.
+    return Path(__file__).resolve().parents[4] / "litho-registry" / "schemas"
 
 
 def scan_tex_security(source: str, source_name: str = "template.tex") -> list[Diagnostic]:
